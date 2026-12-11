@@ -2,6 +2,8 @@
 
 Ask questions about Thai laws in everyday Thai and get back the exact sections (มาตรา) that answer them, plus, with an optional Gemini API key, a plain-language answer that cites each section.
 
+**Live demo: [thai-law-rag.streamlit.app](https://thai-law-rag.streamlit.app)** (the first visit after a while can take a minute or two while the app wakes up and loads the model)
+
 [![CI](https://github.com/Padjaphon-boonchoo/thai-law-rag/actions/workflows/ci.yml/badge.svg)](https://github.com/Padjaphon-boonchoo/thai-law-rag/actions/workflows/ci.yml)
 
 > Third project in my portfolio, after [thailand-pm25-dashboard](https://github.com/Padjaphon-boonchoo/thailand-pm25-dashboard) (analysis + dashboard) and [pm25-forecast](https://github.com/Padjaphon-boonchoo/pm25-forecast) (ML model + API). This one is retrieval-augmented generation over Thai legal text.
