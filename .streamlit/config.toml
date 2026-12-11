@@ -1,0 +1,17 @@
+[theme]
+base = "light"
+primaryColor = "#1b64be"
+backgroundColor = "#f6f6f4"
+secondaryBackgroundColor = "#ffffff"
+textColor = "#191919"
+borderColor = "#e2e2de"
+showWidgetBorder = true
+baseRadius = "small"
+font = "'IBM Plex Sans', 'IBM Plex Sans Thai', system-ui, sans-serif"
+codeFont = "'IBM Plex Mono', monospace"
+
+[client]
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false
