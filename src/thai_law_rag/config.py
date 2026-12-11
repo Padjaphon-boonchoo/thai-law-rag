@@ -10,7 +10,8 @@ SECTIONS_PATH = DATA_DIR / "sections.jsonl"
 EVAL_PATH = DATA_DIR / "eval_questions.jsonl"
 INDEX_DIR = DATA_DIR / "index"
 
-# Best of the models compared in docs/retrieval_eval.md, and still fits Streamlit Community Cloud (~1 GB RAM).
+# Best model in docs/retrieval_eval.md that fits Streamlit Community Cloud (~1 GB RAM).
+# multilingual-e5-large scores higher but needs more memory than the free tier offers.
 DEFAULT_EMBEDDING_MODEL = "google/embeddinggemma-300m"
 # "Latest Flash" alias, so the default keeps working when Google retires a version.
 DEFAULT_GEMINI_MODEL = "gemini-flash-latest"
