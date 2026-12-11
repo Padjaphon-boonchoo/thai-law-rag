@@ -1,0 +1,34 @@
+name: Retrieval eval
+
+# Run by hand from the Actions tab. Large embedding models take a long time on a laptop CPU,
+# so the full model comparison runs here instead. The report is uploaded as an artifact.
+on:
+  workflow_dispatch:
+    inputs:
+      models:
+        description: Embedding models to compare (space separated, fastembed names)
+        default: >-
+          google/embeddinggemma-300m
+          sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
+          minishlab/potion-multilingual-128M
+          intfloat/multilingual-e5-large
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Install dependencies
+        run: uv sync --locked
+      - name: Evaluate retrievers
+        env:
+          MODELS: ${{ inputs.models }}
+        run: uv run law-eval --models $MODELS
+      - name: Show report
+        run: cat docs/retrieval_eval.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: retrieval-eval
+          path: docs/retrieval_eval.md
