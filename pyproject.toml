@@ -1,0 +1,44 @@
+[project]
+name = "thai-law-rag"
+version = "0.1.0"
+description = "Ask questions about Thai laws in Thai: hybrid BM25 + embedding retrieval over sections, answers from Gemini with citations"
+readme = "README.md"
+authors = [
+    { name = "Padjaphon Boonchoo", email = "367748504+Padjaphon-boonchoo@users.noreply.github.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "fastembed>=0.9.1",
+    "google-genai>=3.9.0",
+    "numpy>=2.5.5",
+    "pythainlp>=5.4.1",
+    "rank-bm25>=0.2.2",
+    "requests>=2.34.2",
+    "streamlit>=1.68.0",
+]
+
+[project.scripts]
+law-fetch = "thai_law_rag.corpus:main"
+law-index = "thai_law_rag.retrieve:main"
+law-eval = "thai_law_rag.evaluate:main"
+
+[build-system]
+requires = ["uv_build>=0.11.21,<0.12.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.7",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["notebooks"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
