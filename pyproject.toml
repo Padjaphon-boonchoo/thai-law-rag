@@ -1,7 +1,7 @@
 [project]
 name = "thai-law-rag"
 version = "0.1.0"
-description = "Ask questions about Thai laws in Thai: hybrid BM25 + embedding retrieval over sections, answers from Gemini with citations"
+description = "Ask questions about Thai laws in Thai: embedding (default), BM25 and hybrid retrieval over sections, answers from Gemini with citations"
 readme = "README.md"
 authors = [
     { name = "Padjaphon Boonchoo", email = "367748504+Padjaphon-boonchoo@users.noreply.github.com" }

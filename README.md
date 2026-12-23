@@ -19,7 +19,7 @@ Thai laws are public, but they are long, written in formal legal Thai, and sprea
 | | No API key | With a Gemini API key |
 |---|---|---|
 | What you get | The most relevant sections, with full text | A short answer in Thai, citing sections like `[PDPA มาตรา 24]`, plus the sections it used |
-| Cost | Free, runs fully offline after setup | Free tier of the Gemini API is enough for a demo |
+| Cost | Free, runs offline once the embedding model is cached (if the model can't be downloaded, the app falls back to keyword search and says so) | Free tier of the Gemini API is enough for a demo |
 
 The key is optional on purpose: anyone can try the search for free, and the answer mode can be switched on for a demo by pasting a key in the sidebar or adding it to Streamlit secrets.
 
@@ -58,25 +58,20 @@ How do you choose a retriever without guessing? I wrote **55 questions in everyd
 
 | Retriever | Recall@1 | Recall@3 | Recall@5 | MRR@10 | ms / query |
 |---|---:|---:|---:|---:|---:|
-| BM25 (PyThaiNLP `newmm`) | 0.45 | 0.62 | 0.67 | 0.54 | 1 |
-| Dense: potion-multilingual-128M | 0.29 | 0.45 | 0.60 | 0.41 | <1 |
-| Dense: paraphrase-multilingual-MiniLM-L12-v2 | 0.51 | 0.65 | 0.75 | 0.61 | 7 |
-| Hybrid: BM25 + MiniLM | 0.47 | 0.69 | 0.78 | 0.61 | 7 |
-| Hybrid: BM25 + EmbeddingGemma | 0.56 | 0.76 | 0.80 | 0.68 | 116 |
-| Hybrid: BM25 + e5-large | 0.58 | 0.76 | 0.84 | 0.70 | 167 |
-| **Dense: EmbeddingGemma-300m (used in the app)** | **0.73** | **0.93** | **0.98** | **0.84** | 120 |
-| Dense: multilingual-e5-large | 0.84 | 0.98 | 1.00 | 0.91 | 162 |
+| BM25 (PyThaiNLP `newmm`) | 0.45 | 0.62 | 0.67 | 0.54 | 0 |
+| **Dense: EmbeddingGemma-300m (used in the app)** | **0.73** | **0.93** | **0.98** | **0.84** | 46 |
+| Hybrid (RRF): BM25 + EmbeddingGemma-300m | 0.56 | 0.76 | 0.80 | 0.68 | 46 |
 
-Timings are from a GitHub Actions runner (CPU only); on an Apple-silicon laptop EmbeddingGemma takes about 20 ms per question.
+These numbers are copied from [docs/retrieval_eval.md](docs/retrieval_eval.md), which `uv run law-eval` writes together with the rank of the first correct section for every retriever and question ([docs/retrieval_eval_per_question.csv](docs/retrieval_eval_per_question.csv)). Timings are CPU-only on an Apple-silicon laptop and vary from run to run; the accuracy metrics are deterministic.
 
-Full report: [docs/retrieval_eval.md](docs/retrieval_eval.md). Large models are slow to embed on a laptop CPU, so the full comparison runs on GitHub Actions: [eval.yml](.github/workflows/eval.yml), started by hand from the Actions tab. Locally: `uv run law-eval --models <model> ...`.
+To compare other embedding models, run `uv run law-eval --models <model> ...` locally, or the [eval.yml](.github/workflows/eval.yml) workflow from the Actions tab (large models are slow to embed on a laptop CPU). Only the default model's results are committed, so they are the only ones quoted here.
 
 What I learned:
 
-- **Model choice matters more than anything else.** Recall@5 goes from 0.60 to 1.00 just by changing the embedding model, with the same chunks and the same questions.
-- **The most accurate model is not the one deployed.** `multilingual-e5-large` is the best on every metric and finds a correct section in the top 5 for all 55 questions. But it is a 2.2 GB model with about 560M parameters, too heavy for the free Streamlit Community Cloud tier, and slower per question. EmbeddingGemma is close behind (54 of 55 in the top 5, MRR 0.84 vs 0.91) and runs in about 1 GB of RAM, so the app uses it. The retriever takes the model name as a parameter, so switching on bigger hardware is a one-line change in [config.py](src/thai_law_rag/config.py).
-- **Hybrid search is not automatically better.** Fusing BM25 helps a weak embedding model (MiniLM: 0.75 to 0.78) but hurts a strong one (EmbeddingGemma: 0.98 to 0.80). BM25 needs the question to share words with the law, and everyday Thai rarely does: *"เจ้าของหอ"* vs *"ผู้ประกอบกิจการหอพัก"*. With equal weight in the fusion, its wrong guesses push correct sections down. So the app defaults to dense search and keeps hybrid and BM25 as options.
+- **Dense retrieval wins clearly.** EmbeddingGemma finds a correct section in the top 5 for 54 of 55 questions (Recall@5 0.98), against 0.67 for BM25, with the same chunks and the same questions.
+- **Hybrid search is worse than dense here, not better.** Fusing BM25 into the ranking drops Recall@5 from 0.98 to 0.80 and MRR from 0.84 to 0.68. BM25 needs the question to share words with the law, and everyday Thai rarely does: *"เจ้าของหอ"* vs *"ผู้ประกอบกิจการหอพัก"*. With equal weight in the fusion, its wrong guesses push correct sections down. So the app defaults to dense search and keeps hybrid and BM25 only as options.
 - **EmbeddingGemma's one miss** is *"แอดมินเพจปล่อยให้คนมาโพสต์เนื้อหาผิดกฎหมาย ต้องรับผิดด้วยไหม"*: the answer is the "service provider" (ผู้ให้บริการ) section, and nothing in the question says that a page admin counts as one.
+- **Why EmbeddingGemma:** it runs in about 1 GB of RAM, which fits the free Streamlit Community Cloud tier. The retriever takes the model name as a parameter, so trying a bigger model on bigger hardware is a one-line change in [config.py](src/thai_law_rag/config.py).
 
 ## Run locally
 
@@ -98,7 +93,7 @@ Rebuild the data from scratch:
 ```bash
 uv run law-fetch --refresh   # download and parse the Acts -> data/sections.jsonl
 uv run law-index             # precompute embeddings -> data/index/
-uv run law-eval              # retrieval metrics -> docs/retrieval_eval.md
+uv run law-eval              # retrieval metrics -> docs/retrieval_eval.md + per-question ranks CSV
 uv run pytest
 ```
 

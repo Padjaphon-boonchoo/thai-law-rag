@@ -4,13 +4,18 @@ The question set (data/eval_questions.jsonl) is written in everyday Thai, not in
 the law, and each question lists every section that answers it. A question counts as a hit
 at k when any of those sections is in the top k.
 
+Writes docs/retrieval_eval.md (summary) and docs/retrieval_eval_per_question.csv
+(rank of the first correct section for every retriever and question).
+
 Usage: uv run law-eval [--models MODEL ...]
 """
 
 import argparse
+import csv
 import json
+import platform
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from thai_law_rag.config import DEFAULT_EMBEDDING_MODEL, EVAL_PATH, ROOT
 from thai_law_rag.corpus import load_sections
@@ -18,6 +23,7 @@ from thai_law_rag.retrieve import Retriever
 
 KS = (1, 3, 5)
 REPORT_PATH = ROOT / "docs" / "retrieval_eval.md"
+PER_QUESTION_PATH = ROOT / "docs" / "retrieval_eval_per_question.csv"
 
 
 @dataclass
@@ -27,6 +33,8 @@ class Result:
     mrr: float
     ms_per_query: float
     misses: list[str]
+    # one row per question: question, relevant section ids, rank of the first correct one (None if not in top 10)
+    ranks: list[tuple[str, list[str], int | None, list[str]]] = field(default_factory=list)
 
 
 def load_questions() -> list[dict]:
@@ -38,12 +46,14 @@ def score(retriever: Retriever, method: str, questions: list[dict], name: str) -
     hits = {k: 0 for k in KS}
     reciprocal_ranks = 0.0
     misses = []
+    ranks = []
     retriever.search("อุ่นเครื่อง", method=method)  # load the model before timing
     start = time.perf_counter()
     for q in questions:
         ranked = [h.section.id for h in retriever.search(q["question"], k=10, method=method)]
         relevant = set(q["relevant"])
         first = next((i + 1 for i, sid in enumerate(ranked) if sid in relevant), None)
+        ranks.append((q["question"], q["relevant"], first, ranked[:5]))
         if first:
             reciprocal_ranks += 1 / first
         for k in KS:
@@ -52,7 +62,17 @@ def score(retriever: Retriever, method: str, questions: list[dict], name: str) -
             misses.append(q["question"])
     elapsed = (time.perf_counter() - start) * 1000 / len(questions)
     n = len(questions)
-    return Result(name, {k: hits[k] / n for k in KS}, reciprocal_ranks / n, elapsed, misses)
+    return Result(name, {k: hits[k] / n for k in KS}, reciprocal_ranks / n, elapsed, misses, ranks)
+
+
+def write_per_question(results: list[Result], path=PER_QUESTION_PATH) -> None:
+    """Rank of the first correct section for every (retriever, question): the table's raw data."""
+    with path.open("w", encoding="utf-8", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(["retriever", "question", "relevant", "first_correct_rank", "top5"])
+        for r in results:
+            for question, relevant, first, top5 in r.ranks:
+                writer.writerow([r.name, question, "|".join(relevant), first or "", "|".join(top5)])
 
 
 def to_markdown(results: list[Result], n_questions: int, n_sections: int) -> str:
@@ -61,7 +81,9 @@ def to_markdown(results: list[Result], n_questions: int, n_sections: int) -> str
         "",
         f"{n_questions} questions in everyday Thai over {n_sections} sections of 8 Acts. "
         "Recall@k: share of questions with a correct section in the top k. "
-        "MRR@10: mean of 1/rank of the first correct section.",
+        "MRR@10: mean of 1/rank of the first correct section. "
+        f"Timings (CPU only) measured on {platform.system()} {platform.machine()}. "
+        "Per-question ranks: [retrieval_eval_per_question.csv](retrieval_eval_per_question.csv).",
         "",
         "| Retriever | Recall@1 | Recall@3 | Recall@5 | MRR@10 | ms / query |",
         "|---|---:|---:|---:|---:|---:|",
@@ -96,7 +118,8 @@ def main() -> None:
 
     REPORT_PATH.parent.mkdir(exist_ok=True)
     REPORT_PATH.write_text(to_markdown(results, len(questions), len(sections)), encoding="utf-8")
-    print(f"wrote {REPORT_PATH.relative_to(ROOT)}")
+    write_per_question(results)
+    print(f"wrote {REPORT_PATH.relative_to(ROOT)} and {PER_QUESTION_PATH.relative_to(ROOT)}")
 
 
 if __name__ == "__main__":

@@ -31,4 +31,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: retrieval-eval
-          path: docs/retrieval_eval.md
+          path: |
+            docs/retrieval_eval.md
+            docs/retrieval_eval_per_question.csv
