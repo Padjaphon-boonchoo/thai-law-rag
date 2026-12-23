@@ -179,6 +179,21 @@ class Retriever:
         return [Hit(self.sections[i], float(scores[i]), r + 1) for r, i in enumerate(order) if np.isfinite(scores[i])]
 
 
+def load_retriever(model: str = DEFAULT_EMBEDDING_MODEL) -> tuple[Retriever, str | None]:
+    """Build a retriever and warm up the embedding model.
+
+    The model is downloaded from Hugging Face on first use. When that fails (offline, hub down),
+    return the retriever anyway with the error message, so callers can fall back to BM25.
+    """
+    retriever = Retriever(model=model)
+    try:
+        retriever.search("โหลดโมเดล", method="dense")
+    except Exception as exc:  # network, hub outage, corrupt cache: BM25 still works
+        retriever._dense = None
+        return retriever, f"{type(exc).__name__}: {exc}"
+    return retriever, None
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Precompute passage embeddings")
     parser.add_argument("--model", default=DEFAULT_EMBEDDING_MODEL)

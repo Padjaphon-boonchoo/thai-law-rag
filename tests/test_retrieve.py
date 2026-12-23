@@ -59,3 +59,35 @@ def test_prompt_cites_sections_and_marks_amendments():
     assert "### พ.ร.บ.คุ้มครองข้อมูลส่วนบุคคล (PDPA) มาตรา 24" in prompt
     assert "แก้ไขเพิ่มเติม พ.ร.บ.คอมพิวเตอร์ 2550" in prompt
     assert prompt.endswith("คำถาม: คำถาม?")
+
+
+def test_load_retriever_falls_back_when_model_download_fails(monkeypatch):
+    import thai_law_rag.retrieve as retrieve
+
+    def offline(*args, **kwargs):
+        raise ConnectionError("huggingface.co unreachable")
+
+    monkeypatch.setattr(retrieve, "load_sections", lambda: SECTIONS)
+    monkeypatch.setattr(retrieve, "DenseIndex", offline)
+    retriever, error = retrieve.load_retriever()
+    assert error is not None and "ConnectionError" in error
+    hits = retriever.search("หอพักเก็บค่าเช่าล่วงหน้าได้ไหม", k=1, method="bm25")
+    assert hits[0].section.id == "dormitory-2558#10"
+
+
+def test_per_question_csv_has_one_row_per_question(tmp_path):
+    import csv
+
+    from thai_law_rag.evaluate import score, write_per_question
+
+    questions = [
+        {"question": "หอพักเก็บค่าเช่าล่วงหน้าได้ไหม", "relevant": ["dormitory-2558#10"]},
+        {"question": "ทารุณกรรมสัตว์", "relevant": ["animal-welfare-2557#20"]},
+    ]
+    result = score(Retriever(SECTIONS), "bm25", questions, "BM25")
+    path = tmp_path / "ranks.csv"
+    write_per_question([result], path)
+    rows = list(csv.DictReader(path.open(encoding="utf-8")))
+    assert len(rows) == 2
+    assert rows[0]["first_correct_rank"] == "1"
+    assert rows[0]["relevant"] == "dormitory-2558#10"

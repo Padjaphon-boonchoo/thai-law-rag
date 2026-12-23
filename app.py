@@ -4,7 +4,7 @@ import streamlit as st
 
 from thai_law_rag.config import LAWS
 from thai_law_rag.generate import api_key, stream_answer
-from thai_law_rag.retrieve import Hit, Retriever, section_label
+from thai_law_rag.retrieve import Hit, Retriever, load_retriever, section_label
 
 st.set_page_config(page_title="ถามกฎหมายใกล้ตัว", page_icon="⚖️", layout="centered")
 
@@ -22,10 +22,10 @@ METHOD_LABELS = {
 
 
 @st.cache_resource(show_spinner="กำลังโหลดตัวบทและโมเดลค้นหา…")
-def get_retriever() -> Retriever:
-    retriever = Retriever()
-    retriever.search("โหลดโมเดล", method="dense")
-    return retriever
+def get_retriever() -> tuple[Retriever, str | None]:
+    # Returns (retriever, error). If the embedding model can't be loaded (no internet on first
+    # run, Hugging Face down), the app keeps working with keyword search only.
+    return load_retriever()
 
 
 def secret_key() -> str | None:
@@ -71,7 +71,10 @@ st.caption(
     "**ข้อมูลเพื่อการศึกษา ไม่ใช่คำปรึกษาทางกฎหมาย** และอาจไม่รวมกฎหมายลูกหรือการแก้ไขล่าสุด"
 )
 
-retriever = get_retriever()
+retriever, dense_error = get_retriever()
+if dense_error:
+    st.warning(f"โหลดโมเดลค้นหาเชิงความหมายไม่สำเร็จ ใช้การค้นหาด้วยคำสำคัญ (BM25) แทน ({dense_error})")
+    method = "bm25"
 if "messages" not in st.session_state:
     st.session_state.messages = []
 
